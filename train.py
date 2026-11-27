@@ -76,7 +76,7 @@ start_time=time.time()
 
 for epoch in range(1, EPOCHS+1):
     t1=time.time()
-    stat=train_one_epoch(model, criterion, data_loader_train, optm, device, epoch, CLIP_MAX_NORM)
+    stat=train_one_epoch(model, criterion, data_loader_train, optm, device, CLIP_MAX_NORM)
 
     tensorboardWriter.add_scalar("loss", stat["loss"], epoch)
     tensorboardWriter.add_scalar("loss_ce", stat["loss_ce"], epoch)

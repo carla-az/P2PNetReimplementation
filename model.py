@@ -26,9 +26,8 @@ class backbone(nn.Module):
     return out #result in multiple layers
 
 class PointRegression(nn.Module):
-  def __init__(self, inputDim, outDim=8, numFeatures=256):
+  def __init__(self, inputDim, anchor_points=4, numFeatures=256):
     super(PointRegression, self).__init__()
-
 
     self.conv1=nn.Conv2d(inputDim, numFeatures, kernel_size=3, padding=1)
     self.act1=nn.ReLU()
@@ -42,7 +41,7 @@ class PointRegression(nn.Module):
     self.conv4=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
     self.act4=nn.ReLU()
 
-    self.reg=nn.Conv2d(numFeatures, outDim, kernel_size=3, padding=1)
+    self.reg=nn.Conv2d(numFeatures, anchor_points * 2, kernel_size=3, padding=1)
 
   def forward(self, input):
     out=self.conv1(input)
@@ -64,9 +63,8 @@ class PointRegression(nn.Module):
     return out.contiguous().view(out.shape[0], -1, 2)
 
 class ConfidenceClassification(nn.Module):
-  def __init__(self, inputDim, outDim=320, numFeatures=256):
+  def __init__(self, inputDim, anchor_points=4, numFeatures=256):
     super(ConfidenceClassification, self).__init__()
-    self.outDim = outDim
 
     self.conv1=nn.Conv2d(inputDim, numFeatures, kernel_size=3, padding=1)
     self.act1=nn.ReLU()
@@ -80,7 +78,7 @@ class ConfidenceClassification(nn.Module):
     self.conv4=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
     self.act4=nn.ReLU()
 
-    self.conv4=nn.Conv2d(numFeatures, 8, kernel_size=3, padding=1) #out from points
+    self.conv4=nn.Conv2d(numFeatures, anchor_points * 2, kernel_size=3, padding=1) #out from points
 
   def forward(self, input):
     out=self.conv1(input)
@@ -211,8 +209,8 @@ class P2PNet(nn.Module):
         # the number of all anchor points
         num_anchor_points = row * line
 
-        self.regression = PointRegression(inputDim=256)
-        self.classification = ConfidenceClassification(inputDim=256)
+        self.regression = PointRegression(inputDim=256, num_anchor_points=num_anchor_points)
+        self.classification = ConfidenceClassification(inputDim=256, num_anchor_points=num_anchor_points)
         self.anchor_points = AnchorPoints(pyramid_levels=[3,], row=row, line=line)
 
         self.fpn = Decoder(256, 512, 512)
