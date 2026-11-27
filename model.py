@@ -78,7 +78,7 @@ class ConfidenceClassification(nn.Module):
     self.conv4=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
     self.act4=nn.ReLU()
 
-    self.conv4=nn.Conv2d(numFeatures, anchor_points * 2, kernel_size=3, padding=1) #out from points
+    self.conv4=nn.Conv2d(numFeatures, anchor_points, kernel_size=3, padding=1) #out from points
 
   def forward(self, input):
     out=self.conv1(input)
@@ -97,7 +97,7 @@ class ConfidenceClassification(nn.Module):
 
     out = out.permute(0, 2, 3, 1) #moving channels to the end
 
-    return out.contiguous().view(input.shape[0], -1, 2) #transform into pair of background and foregroud confidence
+    return out.contiguous().view(input.shape[0], -1) #transform into pair of background and foregroud confidence
 
 
 
@@ -209,8 +209,8 @@ class P2PNet(nn.Module):
         # the number of all anchor points
         num_anchor_points = row * line
 
-        self.regression = PointRegression(inputDim=256, num_anchor_points=num_anchor_points)
-        self.classification = ConfidenceClassification(inputDim=256, num_anchor_points=num_anchor_points)
+        self.regression = PointRegression(inputDim=256, anchor_points=num_anchor_points)
+        self.classification = ConfidenceClassification(inputDim=256, anchor_points=num_anchor_points)
         self.anchor_points = AnchorPoints(pyramid_levels=[3,], row=row, line=line)
 
         self.fpn = Decoder(256, 512, 512)
@@ -229,7 +229,7 @@ class P2PNet(nn.Module):
         output_coord = regression + anchor_points
         output_class = classification
 
-        return {'pred_logits': output_class, 'pred_points': output_coord}
+        return {'pred_confidence': output_class, 'pred_points': output_coord}
 
 class HungarianMatcher_Crowd(nn.Module):
     def __init__(self, classification_weight, distance_weight):
@@ -238,11 +238,10 @@ class HungarianMatcher_Crowd(nn.Module):
         self.distance_weight = distance_weight
     @torch.no_grad()
     def forward(self, outputs, groundTruth):
-        #outputs["pred_logits"].shape=[batch_Size, numPoints, 2]
-        batchSize, numPredictedPoints = outputs["pred_logits"].shape[:2]
+        #outputs["pred_confidence"].shape=[batch_Size, numPoints]
+        batchSize, numPredictedPoints = outputs["pred_confidence"].shape[:2]
 
-        probabilities=outputs["pred_logits"].flatten(0, 1).softmax(-1) #transform raw data into probabilities of being background or a person
-        probabilities=probabilities[:, 0] #grab the probability of being background, the lower the better for matched point
+        probabilities=1-torch.sigmoid(outputs["pred_confidence"].flatten(0, 1)) #transform raw data into probabilities of being background or a person
         points=outputs["pred_points"].flatten(0, 1)
         #flattens all the training examples together so paralellization is faster
 
@@ -277,12 +276,16 @@ class SetCriterion_Crowd(nn.Module):
         self.register_buffer('empty_weight', empty_weight) #weights used to balance the value of point not matched
 
     def loss_labels(self, outputs, targets, indices):
-        generated_logits = outputs['pred_logits']
+        generated_logits = outputs['pred_confidence']
         idx = self._get_pred_point_idx(indices)
 
         target_classes = torch.full(generated_logits.shape[:2], 0,
                                     dtype=torch.int64, device=generated_logits.device)
         target_classes[idx] = 1 #points selected by the matching are of class 1
+
+        criterion=nn.BCEWithLogitsLoss(weight=self.empty_weight)
+
+        return criterion(generated_logits, target_classes.float())
 
         return nn.functional.cross_entropy(generated_logits.transpose(1, 2), target_classes, self.empty_weight) #transposing to match the (batch, num classes, points) format expected by the function
 

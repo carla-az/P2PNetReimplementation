@@ -83,7 +83,7 @@ def inference(model, data_loader, device, img_dir=None):
         samples=samples[0] #unpacks batch dim, since batch size is 1, no element is lost
         targets=targets[0]
 
-        output_confidence=torch.nn.functional.softmax(output['pred_logits'], -1)[:, :, 1][0] #[:, :, 1] grabs the prob of being a person, [0] just unpacks as batch_size=1
+        output_confidence=torch.sigmoid(output['pred_confidence'])[0] #[:, :, 1] grabs the prob of being a person, [0] just unpacks as batch_size=1
         output_points=output['pred_points'][0] #[0] to unpack as batch_size=1
 
         filtered_points=output_points[output_confidence>0.5].tolist() #grab point if model is more sure that the point is a person than not
