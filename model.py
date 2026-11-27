@@ -233,36 +233,6 @@ class P2PNet(nn.Module):
 
         return {'pred_logits': output_class, 'pred_points': output_coord}
 
-class P2PNet(nn.Module):
-    def __init__(self, backbone, row=2, line=2):
-        super().__init__()
-        self.backbone = backbone
-        self.num_classes = 2
-        # the number of all anchor points
-        num_anchor_points = row * line
-
-        self.regression = PointRegression(inputDim=256)
-        self.classification = ConfidenceClassification(inputDim=256)
-        self.anchor_points = AnchorPoints(pyramid_levels=[3,], row=row, line=line)
-
-        self.fpn = Decoder(256, 512, 512)
-
-    def forward(self, samples):
-        features = self.backbone(samples)
-
-        features_fpn = self.fpn([features[2], features[3]]) #now returns only one layer
-
-        batch_size = features[0].shape[0]
-        # run the regression and classification branch
-        regression = self.regression(features_fpn) * 100 # Think it should be *8 cause downsampling
-        classification = self.classification(features_fpn)
-        anchor_points = self.anchor_points(samples).repeat(batch_size, 1, 1)
-        # decode the points as prediction
-        output_coord = regression + anchor_points
-        output_class = classification
-
-        return {'pred_logits': output_class, 'pred_points': output_coord}
-
 class HungarianMatcher_Crowd(nn.Module):
     def __init__(self, classification_weight, distance_weight):
         super().__init__()
