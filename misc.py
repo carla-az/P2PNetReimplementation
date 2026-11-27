@@ -211,22 +211,20 @@ class MetricLogger(object):
         print('{} Total time: {} ({:.4f} s / it)'.format(
             header, total_time_str, total_time / len(iterable)))
 
+def pad_by_block(image):
+    c, h, w = image.shape
 
-def collate_fn_test(batch):
-    # re-organize the batch
-    batch_new = []
-    for b in batch:
-        imgs, points = b
-        if imgs.ndim == 3:
-            imgs = imgs.unsqueeze(0)
-        for i in range(len(imgs)):
-            batch_new.append((imgs[i, :, :, :], points[i]))
-    batch = batch_new
-    batch = list(zip(*batch))
-    batch[0] = nested_tensor_from_tensor_list(batch[0])
-    return tuple(batch)
+    # Calculate new height and width padded to blocks of 128
+    new_h = ((h - 1) // 128 + 1) * 128
+    new_w = ((w - 1) // 128 + 1) * 128
 
-def collate_fn_train(batch):
+    # Create a padded tensor of shape [C, new_h, new_w]
+    new_img = torch.zeros((c, new_h, new_w), dtype=image.dtype, device=image.device)
+    new_img[:, :h, :w].copy_(image)
+
+    return new_img
+
+def collate_fn(batch):
     # re-organize the batch
     new_batch = [[], []] #tuple containg list of images and list of points
     for b in batch:
@@ -235,38 +233,6 @@ def collate_fn_train(batch):
             new_batch[0].append(img)
             new_batch[1].append(point)
     return (torch.stack(new_batch[0], dim=0), tuple(new_batch[1]))
-
-
-def _max_by_axis_pad(the_list):
-    # type: (List[List[int]]) -> List[int]
-    maxes = the_list[0]
-    for sublist in the_list[1:]:
-        for index, item in enumerate(sublist):
-            maxes[index] = max(maxes[index], item)
-
-    block = 128
-
-    for i in range(2):
-        maxes[i+1] = ((maxes[i+1] - 1) // block + 1) * block
-    return maxes
-
-def nested_tensor_from_tensor_list(tensor_list: List[Tensor]):
-    # TODO make this more general
-    if tensor_list[0].ndim == 3:
-
-        # TODO make it support different-sized images
-        max_size = _max_by_axis_pad([list(img.shape) for img in tensor_list])
-        # min_size = tuple(min(s) for s in zip(*[img.shape for img in tensor_list]))
-        batch_shape = [len(tensor_list)] + max_size
-        b, c, h, w = batch_shape
-        dtype = tensor_list[0].dtype
-        device = tensor_list[0].device
-        tensor = torch.zeros(batch_shape, dtype=dtype, device=device)
-        for img, pad_img in zip(tensor_list, tensor):
-            pad_img[: img.shape[0], : img.shape[1], : img.shape[2]].copy_(img)
-    else:
-        raise ValueError('not supported')
-    return tensor
 
 
 def is_dist_avail_and_initialized():

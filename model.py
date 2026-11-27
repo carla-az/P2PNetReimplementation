@@ -1,5 +1,5 @@
 import torch
-from torchvision.models import vgg19_bn, vgg16
+from torchvision.models import vgg16_bn, vgg19_bn
 from torch import nn
 import numpy as np
 import torch.nn.functional as F
@@ -8,10 +8,15 @@ from scipy.optimize import linear_sum_assignment
 class backbone(nn.Module):
   def __init__(self):
     super().__init__()
-    a=vgg19_bn(weights='DEFAULT')
+    a=vgg16_bn(weights='DEFAULT')
     features=list(a.features.children())
     # Wrapped in nn.ModuleList so that these submodules are correctly registered and moved to CUDA
-    self.layers=nn.ModuleList([nn.Sequential(*features[i*13:i*13+13]) for i in range(4)])
+    self.layers=nn.ModuleList([nn.Sequential(*features[:13]),
+                                nn.Sequential(*features[13:23]),
+                                nn.Sequential(*features[23:33]),
+                                nn.Sequential(*features[33:43])])
+
+
 
   def forward(self, input):
     out=[]
@@ -341,12 +346,12 @@ class SetCriterion_Crowd(nn.Module):
 # create the P2PNet model
 def build(args, training):
     back = backbone()
-    model = P2PNet(back, args.row, args.line)
+    model = P2PNet(back, args["row"], args["line"])
     if not training:
         return model
 
-    weight_dict = {'loss_ce': 1, 'loss_points': args.point_loss_coef}
-    hungMatcher = HungarianMatcher_Crowd(classification_weight=args.set_cost_class, distance_weight=args.set_cost_point)
-    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, eos_coef=args.eos_coef)
+    weight_dict = {'loss_ce': 1, 'loss_points': args["point_loss_coef"]}
+    hungMatcher = HungarianMatcher_Crowd(classification_weight=args["set_cost_class"], distance_weight=args["set_cost_point"])
+    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, eos_coef=args["eos_coef"])
 
     return model, criterion
