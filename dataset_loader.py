@@ -106,7 +106,7 @@ def crop_image(img, points, num_patches=4):
 
         newPoints[:, 0]-=x_start #compute new coordinates
         newPoints[:, 1]-=y_start
-        res_points.append(torch.tensor(newPoints))
+        res_points.append(newPoints)
 
     return res_Image, res_points
 

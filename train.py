@@ -13,7 +13,7 @@ from engine import train_one_epoch, inference
 LR=1e-4
 LR_BACKBONE=1e-5
 
-LR_DROP=200
+LR_DROP=3500
 
 BATCH_SIZE=8
 NUM_WORKERS=8
@@ -23,7 +23,7 @@ LINE=2
 POINT_LOSS=0.0002
 SET_COST_CLASS=1
 SET_COST_POINT=0.05
-EOS_COEF=0.5
+POS_WEIGHT=1.3
 
 EPOCHS=3500
 EVAL_FREQ=5
@@ -42,7 +42,7 @@ model_args={"row": ROW,
       "point_loss_coef": POINT_LOSS,
       "set_cost_class": SET_COST_CLASS,
       "set_cost_point": SET_COST_POINT,
-      "eos_coef": EOS_COEF}
+      "pos_weight": POS_WEIGHT}
 
 model, criterion = build(model_args, training=True)
 device = torch.device('cuda')

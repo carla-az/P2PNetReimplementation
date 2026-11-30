@@ -222,7 +222,7 @@ class P2PNet(nn.Module):
 
         batch_size = features[0].shape[0]
         # run the regression and classification branch
-        regression = self.regression(features_fpn) * 100 # Think it should be *8 cause downsampling
+        regression = self.regression(features_fpn) * 8 # Think it should be *8 cause downsampling
         classification = self.classification(features_fpn)
         anchor_points = self.anchor_points(samples).repeat(batch_size, 1, 1)
         # decode the points as prediction
@@ -267,13 +267,11 @@ class HungarianMatcher_Crowd(nn.Module):
 
 class SetCriterion_Crowd(nn.Module):
 
-    def __init__(self, matcher, weight_dict, eos_coef):
+    def __init__(self, matcher, weight_dict, pos_weight=1):
         super().__init__()
         self.matcher = matcher #Hang Matcher
         self.weight_dict = weight_dict #weights used to compute balance betwenn the two losses
-        empty_weight = torch.ones(2)
-        empty_weight[0] = eos_coef
-        self.register_buffer('empty_weight', empty_weight) #weights used to balance the value of point not matched
+        self.pos_weight = torch.tensor(pos_weight)
 
     def loss_labels(self, outputs, targets, indices):
         generated_logits = outputs['pred_confidence']
@@ -283,7 +281,7 @@ class SetCriterion_Crowd(nn.Module):
                                     dtype=torch.int64, device=generated_logits.device)
         target_classes[idx] = 1 #points selected by the matching are of class 1
 
-        criterion=nn.BCEWithLogitsLoss(weight=self.empty_weight)
+        criterion=nn.BCEWithLogitsLoss(pos_weight=self.pos_weight)
 
         return criterion(generated_logits, target_classes.float())
 
@@ -321,8 +319,8 @@ def build(args, training):
     if not training:
         return model
 
-    weight_dict = {'loss_ce': 1, 'loss_points': args["point_loss_coef"]}
+    weight_dict = {'loss_ce': 0.5, 'loss_points': args["point_loss_coef"]}
     hungMatcher = HungarianMatcher_Crowd(classification_weight=args["set_cost_class"], distance_weight=args["set_cost_point"])
-    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, eos_coef=args["eos_coef"])
+    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, pos_weight=args["pos_weight"])
 
     return model, criterion
