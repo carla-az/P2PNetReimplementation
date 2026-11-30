@@ -5,6 +5,7 @@ import time
 from torch.utils.data import DataLoader, DistributedSampler
 from tensorboardX import SummaryWriter
 import os
+from pathlib import Path
 
 from misc import collate_fn
 from model import build
@@ -34,7 +35,13 @@ CLIP_MAX_NORM=0.1
 CKPT_LATEST_PATH="./ckpt/latest.pth"
 CKPT_BEST_PATH="./ckpt/best.pth"
 
+Path("./ckpt").mkdir(parents=True, exist_ok=True)
+Path("./img/gt").mkdir(parents=True, exist_ok=True)
+
 RUN_ID=int(sorted([dir for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
+
+Path("./runs/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
+Path("./img/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 
 torch.manual_seed(42)
 np.random.seed(42)

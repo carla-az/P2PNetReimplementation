@@ -11,7 +11,6 @@ def denormalize(tensor, mean, std):
     return tensor
 
 def vis(sample, points, vis_dir, image_id, epoch=0):
-    #sample=image tensor, target=dict with points, confidence and image id, pred=list of pred points, vis_dir = directory to save images
     sample=denormalize(sample, mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]) #values used for normalization
     sample=sample.cpu().numpy() * 255
     sample=sample.transpose([1, 2, 0])[:, :, ::-1].astype(np.uint8).copy()

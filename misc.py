@@ -1,6 +1,10 @@
 import torch
 import torch.distributed as dist
 
+def resize_by_block(image, block_size=128):
+    pass
+    
+
 def pad_by_block(image):
     c, h, w = image.shape
 

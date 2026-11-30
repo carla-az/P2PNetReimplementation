@@ -35,12 +35,6 @@ class PointRegression(nn.Module):
     self.conv2=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
     self.act2=nn.ReLU()
 
-    self.conv3=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
-    self.act3=nn.ReLU()
-
-    self.conv4=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
-    self.act4=nn.ReLU()
-
     self.reg=nn.Conv2d(numFeatures, anchor_points * 2, kernel_size=3, padding=1)
 
   def forward(self, input):
@@ -49,12 +43,6 @@ class PointRegression(nn.Module):
 
     out=self.conv2(out)
     out=self.act2(out)
-
-    #out=self.conv3(out)
-    #out=self.act3(out)
-
-    #out=self.conv4(out)
-    #out=self.act4(out)
 
     out=self.reg(out)
 
@@ -72,13 +60,7 @@ class ConfidenceClassification(nn.Module):
     self.conv2=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
     self.act2=nn.ReLU()
 
-    self.conv3=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
-    self.act3=nn.ReLU()
-
-    self.conv4=nn.Conv2d(numFeatures, numFeatures, kernel_size=3, padding=1)
-    self.act4=nn.ReLU()
-
-    self.conv4=nn.Conv2d(numFeatures, anchor_points, kernel_size=3, padding=1) #out from points
+    self.classif=nn.Conv2d(numFeatures, anchor_points, kernel_size=3, padding=1) #out from points
 
   def forward(self, input):
     out=self.conv1(input)
@@ -87,58 +69,33 @@ class ConfidenceClassification(nn.Module):
     out=self.conv2(out)
     out=self.act2(out)
 
-    #out=self.conv3(out)
-    #out=self.act3(out)
-
-    #out=self.conv4(out)
-    #out=self.act4(out)
-
-    out=self.conv4(out)
+    out=self.classif(out)
 
     out = out.permute(0, 2, 3, 1) #moving channels to the end
 
     return out.contiguous().view(input.shape[0], -1) #transform into pair of background and foregroud confidence
 
-
-
-    #return out
-    #return self.out(out)
-
 class Decoder(nn.Module):
-  def __init__(self, C3_size, C4_size, C5_size, feature_size=256):
+  def __init__(self, C4_size, C5_size, feature_size=256):
     super(Decoder, self).__init__()
 
     # upsample C5 to get P5 from the FPN paper
     self.P5_1 = nn.Conv2d(C5_size, feature_size, kernel_size=1, stride=1, padding=0)
     self.P5_upsampled = nn.Upsample(scale_factor=2, mode='nearest')
-    #self.P5_2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, stride=1, padding=1)
 
     # add P5 elementwise to C4
     self.P4_1 = nn.Conv2d(C4_size, feature_size, kernel_size=1, stride=1, padding=0)
-    self.P4_upsampled = nn.Upsample(scale_factor=2, mode='nearest')
     self.P4_2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, stride=1, padding=1)
-
-    # add P4 elementwise to C3
-    #self.P3_1 = nn.Conv2d(C3_size, feature_size, kernel_size=1, stride=1, padding=0)
-    #self.P3_upsampled = nn.Upsample(scale_factor=2, mode='nearest')
-    #self.P3_2 = nn.Conv2d(feature_size, feature_size, kernel_size=3, stride=1, padding=1)
-
 
   def forward(self, inputs):
     C4, C5 = inputs
 
     P5_x = self.P5_1(C5)
     P5_upsampled_x = self.P5_upsampled(P5_x)
-    #P5_x = self.P5_2(P5_x)
 
     P4_x = self.P4_1(C4)
     P4_x = P5_upsampled_x + P4_x
-    P4_upsampled_x = self.P4_upsampled(P4_x)
     P4_x = self.P4_2(P4_x)
-
-    #P3_x = self.P3_1(C3)
-    #P3_x = P3_x + P4_upsampled_x
-    #P3_x = self.P3_2(P3_x)
 
     return P4_x
 
@@ -213,7 +170,7 @@ class P2PNet(nn.Module):
         self.classification = ConfidenceClassification(inputDim=256, anchor_points=num_anchor_points)
         self.anchor_points = AnchorPoints(pyramid_levels=[3,], row=row, line=line)
 
-        self.fpn = Decoder(256, 512, 512)
+        self.fpn = Decoder(512, 512)
 
     def forward(self, samples):
         features = self.backbone(samples)
@@ -222,7 +179,7 @@ class P2PNet(nn.Module):
 
         batch_size = features[0].shape[0]
         # run the regression and classification branch
-        regression = self.regression(features_fpn) * 8 # Think it should be *8 cause downsampling
+        regression = self.regression(features_fpn) * 100 # Think it should be *8 cause downsampling
         classification = self.classification(features_fpn)
         anchor_points = self.anchor_points(samples).repeat(batch_size, 1, 1)
         # decode the points as prediction
@@ -273,7 +230,7 @@ class SetCriterion_Crowd(nn.Module):
         self.weight_dict = weight_dict #weights used to compute balance betwenn the two losses
         self.pos_weight = torch.tensor(pos_weight) #weight of positive examples in the BCE loss, >1 increases recall, <1 increases precision. Suggested value is #negative examples/#positive examples
 
-    def loss_labels(self, outputs, targets, indices):
+    def loss_labels(self, outputs, indices):
         generated_logits = outputs['pred_confidence']
         idx = self._get_pred_point_idx(indices)
 
@@ -305,7 +262,7 @@ class SetCriterion_Crowd(nn.Module):
         indices = self.matcher(outputs, targets)
 
         return {
-            'loss_ce': self.loss_labels(outputs, targets, indices),
+            'loss_ce': self.loss_labels(outputs, indices),
             'loss_points': self.loss_points(outputs, targets, indices)
         }
 
