@@ -74,6 +74,8 @@ vis_gt(data_loader_val, "img/gt") #visualize the ground truth points for the val
 
 bestMAE=float('inf')
 bestMSE=float('inf')
+bestMAE_eval=0
+bestMSE_eval=0
 tensorboardWriter=SummaryWriter(os.path.join("./runs", str(RUN_ID)))
 print("Start training")
 
@@ -103,10 +105,14 @@ for epoch in range(1, EPOCHS+1):
         tensorboardWriter.add_scalar("mse", result[1], num_eval)
         if(result[0]<bestMAE):
             bestMAE=result[0]
+            bestMAE_eval=num_eval
             torch.save(model.state_dict(), CKPT_BEST_PATH)
+        if(result[1]<bestMSE):
+            bestMSE=result[1]
+            bestMSE_eval=num_eval
 
         print("============================================TEST============================================")
-        print(f"MAE {result[0]:.4f} - MSE {result[1]:.4f} - Time {t2-t1:.2f}s - Best MAE {bestMAE:.4f}")
+        print(f"MAE {result[0]:.4f} - MSE {result[1]:.4f} - Time {t2-t1:.2f}s - Best MAE {bestMAE:.4f}({bestMAE_eval}) - Best MSE {bestMSE:.4f}({bestMSE_eval})")
         print("============================================TEST============================================")
 
 print(f"Training complete in {start_time-time.time():.2f}s")
