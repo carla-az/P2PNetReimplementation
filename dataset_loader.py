@@ -6,7 +6,7 @@ import torchvision.transforms as standard_transforms
 import os
 import torch
 import torch.nn as nn
-from misc import pad_by_block
+from misc import pad_by_block, resize_by_block
 
 class CustomDataset(Dataset):
     def __init__(self, data_files, train=False):
@@ -56,7 +56,7 @@ class CustomDataset(Dataset):
                 for sample in points:
                     sample[:, 0]=128-sample[:, 0]
         else:
-            img=[pad_by_block(img)]
+            img=[resize_by_block(img)]
             points=[points]
 
         target = [{} for i in range(len(points))]

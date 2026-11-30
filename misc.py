@@ -1,8 +1,16 @@
+from matplotlib import image
 import torch
 import torch.distributed as dist
+import torchvision
 
 def resize_by_block(image, block_size=128):
-    pass
+    h, w = image.shape
+
+    # Calculate new height and width padded to blocks of 128
+    new_h = ((h - 1) // block_size + 1) * block_size
+    new_w = ((w - 1) // block_size + 1) * block_size
+
+    return torchvision.ops.misc.interpolate(image, size=(new_h, new_w), mode='bilinear', align_corners=False)
     
 
 def pad_by_block(image):
