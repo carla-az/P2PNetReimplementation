@@ -10,35 +10,36 @@ def denormalize(tensor, mean, std):
         channel.mul_(s).add_(m)
     return tensor
 
-def vis(sample, target, pred, vis_dir):
+def vis(sample, points, vis_dir, image_id, epoch=0):
     #sample=image tensor, target=dict with points, confidence and image id, pred=list of pred points, vis_dir = directory to save images
     sample=denormalize(sample, mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]) #values used for normalization
     sample=sample.cpu().numpy() * 255
-    sample_gt=sample.transpose([1, 2, 0])[:, :, ::-1].astype(np.uint8).copy()
-    sample_pred=sample_gt.copy() #circle drawing is done in place, so copying is needed
+    sample=sample.transpose([1, 2, 0])[:, :, ::-1].astype(np.uint8).copy()
 
     #prepares image for cv2, which expects BGR instead of RGB, and [H, W, C] instead of [C, H, W]
 
     size = 2
 
-    gt_points = target['point'].tolist()
-
-    # draw gt
-    for x, y in gt_points:
-        cv2.circle(sample_gt, (int(x), int(y)), size, (0, 255, 0), -1)
-    # draw predictions
-    for x, y in pred:
-        cv2.circle(sample_pred, (int(x), int(y)), size, (0, 0, 255), -1)
-
-    img_id = target['image_id']
+    # draw points 
+    for x, y in points:
+        cv2.circle(sample, (int(x), int(y)), size, (0, 255, 0), -1)
 
     # save the visualized images
-    cv2.imwrite(
-        os.path.join(vis_dir, '{}_gt_{}_pred_{}_gt.jpg'.format(int(img_id), len(gt_points), len(gt_points))),
-        sample_gt)
-    cv2.imwrite(
-        os.path.join(vis_dir, '{}_gt_{}_pred_{}_pred.jpg'.format(int(img_id), len(gt_points), len(pred))),
-        sample_pred)
+    cv2.imwrite(os.path.join(vis_dir, '{}_epoch_{}_points_{}.jpg'.format(int(image_id), epoch, len(points))), sample)
+
+def vis_gt(data_loader, vis_dir):
+    for samples, targets in data_loader:
+        samples=samples.to("cpu")
+        targets=[{k: v.to("cpu") for k, v in t.items()} for t in targets]
+
+        samples=samples[0] #unpacks batch dim, since batch size is 1, no element is lost
+        targets=targets[0]
+
+        points=targets['point'].tolist()
+        image_id=targets['image_id'].item()
+
+        vis(samples, points, vis_dir, image_id)
+
 
 #training
 def train_one_epoch(model, criterion, data_loader, optimizer, device, max_norm=0):
@@ -68,9 +69,8 @@ def train_one_epoch(model, criterion, data_loader, optimizer, device, max_norm=0
         loss.append(losses.item())
     return {"loss": np.mean(loss), "loss_ce": np.mean(loss_ce), "loss_points": np.mean(loss_points)}
 
-
 @torch.no_grad()
-def inference(model, data_loader, device, img_dir=None):
+def inference(model, data_loader, device, img_dir=None, epoch=0):
     model.eval()
 
     mae=[]
@@ -94,7 +94,7 @@ def inference(model, data_loader, device, img_dir=None):
         mse.append((num_predictions-expected_num)*(num_predictions-expected_num))
 
         if(img_dir is not None):
-            vis(samples, targets, filtered_points, img_dir)
+            vis(samples, filtered_points, img_dir, targets['image_id'].item(), epoch)
 
     mae=np.mean(mae)
     mse=np.sqrt(np.mean(mse))

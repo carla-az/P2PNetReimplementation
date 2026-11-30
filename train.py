@@ -4,11 +4,12 @@ import random
 import time
 from torch.utils.data import DataLoader, DistributedSampler
 from tensorboardX import SummaryWriter
+import os
 
 from misc import collate_fn
 from model import build
 from dataset_loader import loading_data
-from engine import train_one_epoch, inference
+from engine import train_one_epoch, inference, vis_gt
 
 LR=1e-4
 LR_BACKBONE=1e-5
@@ -32,6 +33,8 @@ CLIP_MAX_NORM=0.1
 
 CKPT_LATEST_PATH="./ckpt/latest.pth"
 CKPT_BEST_PATH="./ckpt/best.pth"
+
+RUN_ID=int(sorted([dir for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
 
 torch.manual_seed(42)
 np.random.seed(42)
@@ -67,9 +70,11 @@ data_loader_train=DataLoader(train, batch_sampler=batch_sampler, collate_fn=coll
 
 data_loader_val = DataLoader(val,sampler=sampler_val, collate_fn=collate_fn)
 
+vis_gt(data_loader_val, "img/gt") #visualize the ground truth points for the validation set
+
 bestMAE=float('inf')
 bestMSE=float('inf')
-tensorboardWriter=SummaryWriter("./runs")
+tensorboardWriter=SummaryWriter(os.path.join("./runs", str(RUN_ID)))
 print("Start training")
 
 start_time=time.time()
@@ -90,10 +95,10 @@ for epoch in range(1, EPOCHS+1):
     torch.save(model.state_dict(), CKPT_LATEST_PATH)
 
     if epoch % EVAL_FREQ == 0:
-        t1=time.time()
-        result=inference(model, data_loader_val, device, "img")
-        t2=time.time()
         num_eval=epoch//EVAL_FREQ
+        t1=time.time()
+        result=inference(model, data_loader_val, device, os.path.join("img", str(RUN_ID)), num_eval)
+        t2=time.time()
         tensorboardWriter.add_scalar("mae", result[0], num_eval)
         tensorboardWriter.add_scalar("mse", result[1], num_eval)
         if(result[0]<bestMAE):

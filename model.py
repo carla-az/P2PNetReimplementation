@@ -271,7 +271,7 @@ class SetCriterion_Crowd(nn.Module):
         super().__init__()
         self.matcher = matcher #Hang Matcher
         self.weight_dict = weight_dict #weights used to compute balance betwenn the two losses
-        self.pos_weight = torch.tensor(pos_weight)
+        self.pos_weight = torch.tensor(pos_weight) #weight of positive examples in the BCE loss, >1 increases recall, <1 increases precision. Suggested value is #negative examples/#positive examples
 
     def loss_labels(self, outputs, targets, indices):
         generated_logits = outputs['pred_confidence']
@@ -285,15 +285,13 @@ class SetCriterion_Crowd(nn.Module):
 
         return criterion(generated_logits, target_classes.float())
 
-        return nn.functional.cross_entropy(generated_logits.transpose(1, 2), target_classes, self.empty_weight) #transposing to match the (batch, num classes, points) format expected by the function
-
     def loss_points(self, outputs, targets, indices):
 
         idx = self._get_pred_point_idx(indices)
         src_points = outputs['pred_points'][idx]
         target_points = torch.cat([t['point'][i] for t, (_, i) in zip(targets, indices)], dim=0)
 
-        return 2*F.mse_loss(src_points, target_points)
+        return 2*F.mse_loss(src_points, target_points) #x2 because torch averages per dimension, and we want to average per point (2 dimensions)
 
     def _get_pred_point_idx(self, indices):
         # indices are of the form [batch, (predicted, ground truth)]
