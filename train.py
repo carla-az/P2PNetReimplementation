@@ -18,7 +18,6 @@ LR_BACKBONE=1e-5
 LR_DROP=3500
 
 BATCH_SIZE=8
-NUM_WORKERS=8
 
 ROW=2
 LINE=2
@@ -37,6 +36,10 @@ CKPT_BEST_PATH="./ckpt/best.pth"
 
 Path("./ckpt").mkdir(parents=True, exist_ok=True)
 Path("./img/gt").mkdir(parents=True, exist_ok=True)
+if not Path("./log.txt"):
+    with open("./log.txt", "w") as _:
+        pass
+
 
 RUN_ID=int(sorted([dir for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
 
@@ -47,12 +50,17 @@ torch.manual_seed(42)
 np.random.seed(42)
 random.seed(42)
 
-model_args={"row": ROW,
-      "line": LINE,
-      "point_loss_coef": POINT_LOSS,
-      "set_cost_class": SET_COST_CLASS,
-      "set_cost_point": SET_COST_POINT,
-      "pos_weight": POS_WEIGHT}
+model_args={"lr": LR,
+            "lr_backbone": LR_BACKBONE,
+            "lr_drop": LR_DROP,
+            "batch_size": BATCH_SIZE,
+            "row": ROW,
+            "line": LINE,
+            "point_loss_coef": POINT_LOSS,
+            "set_cost_class": SET_COST_CLASS,
+            "set_cost_point": SET_COST_POINT,
+            "pos_weight": POS_WEIGHT,
+            "clip_max_norm": CLIP_MAX_NORM}
 
 model, criterion = build(model_args, training=True)
 device = torch.device('cuda')
@@ -84,6 +92,8 @@ bestMSE=float('inf')
 bestMAE_eval=0
 bestMSE_eval=0
 tensorboardWriter=SummaryWriter(os.path.join("./runs", str(RUN_ID)))
+with open("./log.txt", "a") as file:
+    file.write("Run {}, parameters {}\n", RUN_ID, model_args)
 print("Start training")
 
 start_time=time.time()
