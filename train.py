@@ -31,10 +31,7 @@ EVAL_FREQ=5
 
 CLIP_MAX_NORM=0.1
 
-CKPT_LATEST_PATH="./ckpt/latest.pth"
-CKPT_BEST_PATH="./ckpt/best.pth"
 
-Path("./ckpt").mkdir(parents=True, exist_ok=True)
 Path("./img/gt").mkdir(parents=True, exist_ok=True)
 if not Path("./log.txt"):
     with open("./log.txt", "w") as _:
@@ -43,6 +40,9 @@ if not Path("./log.txt"):
 
 RUN_ID=int(sorted([dir for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
 
+Path(os.path.join("./ckpt", RUN_ID)).mkdir(parents=True, exist_ok=True)
+CKPT_LATEST_PATH=os.path.join("./ckpt", RUN_ID, "latest.pth")
+CKPT_BEST_PATH=os.path.join("./ckpt", RUN_ID, "best.pth")
 Path("./runs/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 Path("./img/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 
