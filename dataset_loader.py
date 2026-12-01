@@ -56,7 +56,8 @@ class CustomDataset(Dataset):
                 for sample in points:
                     sample[:, 0]=128-sample[:, 0]
         else:
-            img=[resize_by_block(img)]
+            img, points=resize_by_block(img, points)
+            img=[img]
             points=[points]
 
         target = [{} for i in range(len(points))]

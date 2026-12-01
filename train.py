@@ -93,7 +93,7 @@ bestMAE_eval=0
 bestMSE_eval=0
 tensorboardWriter=SummaryWriter(os.path.join("./runs", str(RUN_ID)))
 with open("./log.txt", "a") as file:
-    file.write("Run {}, parameters {}\n", RUN_ID, model_args)
+    file.write("Run {}, parameters {}\n".format(RUN_ID, model_args))
 print("Start training")
 
 start_time=time.time()

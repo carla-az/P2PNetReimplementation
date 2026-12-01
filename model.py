@@ -179,7 +179,7 @@ class P2PNet(nn.Module):
 
         batch_size = features[0].shape[0]
         # run the regression and classification branch
-        regression = self.regression(features_fpn) * 100 # Think it should be *8 cause downsampling
+        regression = self.regression(features_fpn) # Think it should be *8 cause downsampling
         classification = self.classification(features_fpn)
         anchor_points = self.anchor_points(samples).repeat(batch_size, 1, 1)
         # decode the points as prediction
