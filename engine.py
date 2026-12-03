@@ -73,7 +73,8 @@ def inference(model, data_loader, device, img_dir=None, epoch=0):
     model.eval()
 
     mae=[]
-    mse=[]
+    mse=[] 
+    me=[]
 
     for samples, targets in data_loader:
         samples=samples.to(device)
@@ -91,11 +92,13 @@ def inference(model, data_loader, device, img_dir=None, epoch=0):
 
         mae.append(abs(num_predictions-expected_num))
         mse.append((num_predictions-expected_num)*(num_predictions-expected_num))
+        me.append(num_predictions-expected_num)
 
         if(img_dir is not None):
             vis(samples, filtered_points, img_dir, targets['image_id'].item(), epoch)
 
     mae=np.mean(mae)
     mse=np.sqrt(np.mean(mse))
+    me=np.mean(me)
 
-    return mae, mse
+    return mae, mse, me

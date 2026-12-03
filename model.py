@@ -159,12 +159,13 @@ class AnchorPoints(nn.Module):
             return torch.from_numpy(all_anchor_points.astype(np.float32))
         
 class P2PNet(nn.Module):
-    def __init__(self, backbone, row=2, line=2):
+    def __init__(self, backbone, row=2, line=2, reg_weight=1):
         super().__init__()
         self.backbone = backbone
         self.num_classes = 2
         # the number of all anchor points
         num_anchor_points = row * line
+        self.reg_weight = reg_weight
 
         self.regression = PointRegression(inputDim=256, anchor_points=num_anchor_points)
         self.classification = ConfidenceClassification(inputDim=256, anchor_points=num_anchor_points)
@@ -179,7 +180,7 @@ class P2PNet(nn.Module):
 
         batch_size = features[0].shape[0]
         # run the regression and classification branch
-        regression = self.regression(features_fpn) # Think it should be *8 cause downsampling
+        regression = self.regression(features_fpn)*self.reg_weight
         classification = self.classification(features_fpn)
         anchor_points = self.anchor_points(samples).repeat(batch_size, 1, 1)
         # decode the points as prediction
@@ -270,11 +271,11 @@ class SetCriterion_Crowd(nn.Module):
 # create the P2PNet model
 def build(args, training):
     back = backbone()
-    model = P2PNet(back, args["row"], args["line"])
+    model = P2PNet(back, args["row"], args["line"], args["weight_regression"])
     if not training:
         return model
 
-    weight_dict = {'loss_ce': 0.5, 'loss_points': args["point_loss_coef"]}
+    weight_dict = {'loss_ce': args["ce_loss_coef"], 'loss_points': args["point_loss_coef"]}
     hungMatcher = HungarianMatcher_Crowd(classification_weight=args["set_cost_class"], distance_weight=args["set_cost_point"])
     criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, pos_weight=args["pos_weight"])
 

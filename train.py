@@ -15,18 +15,21 @@ from engine import train_one_epoch, inference, vis_gt
 LR=1e-4
 LR_BACKBONE=1e-5
 
-LR_DROP=3500
+LR_DROP=400
+GAMMA=0.9
 
 BATCH_SIZE=8
 
 ROW=2
 LINE=2
 POINT_LOSS=0.0002
+LOSS_CE=0.5
 SET_COST_CLASS=1
 SET_COST_POINT=0.05
-POS_WEIGHT=1.3
+POS_WEIGHT=1.2
+WEIGHT_REGRESSION=100
 
-EPOCHS=3500
+EPOCHS=2500
 EVAL_FREQ=5
 
 CLIP_MAX_NORM=0.1
@@ -41,7 +44,7 @@ if not Path("./log.txt"):
         pass
 
 
-RUN_ID=int(sorted([dir for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
+RUN_ID=(sorted([int(dir) for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
 
 Path("./runs/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 Path("./img/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
@@ -53,14 +56,17 @@ random.seed(42)
 model_args={"lr": LR,
             "lr_backbone": LR_BACKBONE,
             "lr_drop": LR_DROP,
+            "gamma": GAMMA,
             "batch_size": BATCH_SIZE,
             "row": ROW,
             "line": LINE,
             "point_loss_coef": POINT_LOSS,
+            "ce_loss_coef": LOSS_CE,
             "set_cost_class": SET_COST_CLASS,
             "set_cost_point": SET_COST_POINT,
             "pos_weight": POS_WEIGHT,
-            "clip_max_norm": CLIP_MAX_NORM}
+            "clip_max_norm": CLIP_MAX_NORM,
+            "weight_regression": WEIGHT_REGRESSION}
 
 model, criterion = build(model_args, training=True)
 device = torch.device('cuda')
@@ -72,7 +78,7 @@ seperateLearingRates=[{"params": [param for name,param in model.named_parameters
                        "lr": LR_BACKBONE,}] #set lr for params in backbone so it doesn't use the default
 
 optm=torch.optim.Adam(seperateLearingRates, lr=LR)
-lr_scheduler=torch.optim.lr_scheduler.StepLR(optm, LR_DROP)
+lr_scheduler=torch.optim.lr_scheduler.StepLR(optm, LR_DROP, gamma=GAMMA)
 
 train, val=loading_data()
 
@@ -104,6 +110,7 @@ for epoch in range(1, EPOCHS+1):
 
     tensorboardWriter.add_scalar("loss", stat["loss"], epoch)
     tensorboardWriter.add_scalar("loss_ce", stat["loss_ce"], epoch)
+    tensorboardWriter.add_scalar("loss_points", stat["loss_points"], epoch)
 
     t2=time.time()
 
@@ -120,6 +127,7 @@ for epoch in range(1, EPOCHS+1):
         t2=time.time()
         tensorboardWriter.add_scalar("mae", result[0], num_eval)
         tensorboardWriter.add_scalar("mse", result[1], num_eval)
+        tensorboardWriter.add_scalar("me", result[2], num_eval)
         if(result[0]<bestMAE):
             bestMAE=result[0]
             bestMAE_eval=num_eval
@@ -129,7 +137,10 @@ for epoch in range(1, EPOCHS+1):
             bestMSE_eval=num_eval
 
         print("============================================TEST============================================")
-        print(f"MAE {result[0]:.4f} - MSE {result[1]:.4f} - Time {t2-t1:.2f}s - Best MAE {bestMAE:.4f}({bestMAE_eval}) - Best MSE {bestMSE:.4f}({bestMSE_eval})")
+        print(f"MAE {result[0]:.4f} - MSE {result[1]:.4f} - ME {result[2]:.4f} - Time {t2-t1:.2f}s - Best MAE {bestMAE:.4f}({bestMAE_eval}) - Best MSE {bestMSE:.4f}({bestMSE_eval})")
         print("============================================TEST============================================")
 
 print(f"Training complete in {start_time-time.time():.2f}s")
+
+with open("./log.txt", "a") as file:
+    file.write("Best MAE {}({}) - Best MSE {}({})\n".format(bestMAE, bestMAE_eval, bestMSE, bestMSE_eval))
