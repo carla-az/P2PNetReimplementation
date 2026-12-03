@@ -27,6 +27,7 @@ LOSS_CE=0.5
 SET_COST_CLASS=1
 SET_COST_POINT=0.05
 POS_WEIGHT=1.2
+FL_GAMMA=2
 WEIGHT_REGRESSION=100
 
 EPOCHS=2500
@@ -65,6 +66,7 @@ model_args={"lr": LR,
             "set_cost_class": SET_COST_CLASS,
             "set_cost_point": SET_COST_POINT,
             "pos_weight": POS_WEIGHT,
+            "FL_gamma": FL_GAMMA,
             "clip_max_norm": CLIP_MAX_NORM,
             "weight_regression": WEIGHT_REGRESSION}
 

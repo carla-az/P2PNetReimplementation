@@ -1,4 +1,5 @@
 import torch
+import torchvision
 from torchvision.models import vgg16_bn, vgg19_bn
 from torch import nn
 import numpy as np
@@ -225,11 +226,12 @@ class HungarianMatcher_Crowd(nn.Module):
 
 class SetCriterion_Crowd(nn.Module):
 
-    def __init__(self, matcher, weight_dict, pos_weight=1):
+    def __init__(self, matcher, weight_dict, pos_weight=1, gamma=1):
         super().__init__()
         self.matcher = matcher #Hang Matcher
         self.weight_dict = weight_dict #weights used to compute balance betwenn the two losses
         self.pos_weight = torch.tensor(pos_weight) #weight of positive examples in the BCE loss, >1 increases recall, <1 increases precision. Suggested value is #negative examples/#positive examples
+        self.gamma=gamma
 
     def loss_labels(self, outputs, indices):
         generated_logits = outputs['pred_confidence']
@@ -239,7 +241,7 @@ class SetCriterion_Crowd(nn.Module):
                                     dtype=torch.int64, device=generated_logits.device)
         target_classes[idx] = 1 #points selected by the matching are of class 1
 
-        criterion=nn.BCEWithLogitsLoss(pos_weight=self.pos_weight)
+        return torchvision.ops.sigmoid_focal_loss(generated_logits, target_classes.float(), alpha=self.pos_weight, gamma=self.gamma)
 
         return criterion(generated_logits, target_classes.float())
 
@@ -277,6 +279,6 @@ def build(args, training):
 
     weight_dict = {'loss_ce': args["ce_loss_coef"], 'loss_points': args["point_loss_coef"]}
     hungMatcher = HungarianMatcher_Crowd(classification_weight=args["set_cost_class"], distance_weight=args["set_cost_point"])
-    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, pos_weight=args["pos_weight"])
+    criterion = SetCriterion_Crowd(matcher=hungMatcher, weight_dict=weight_dict, pos_weight=args["pos_weight"], gamma=args["FL_gamma"])
 
     return model, criterion
