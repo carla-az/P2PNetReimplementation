@@ -110,7 +110,7 @@ def crop_image(img, points, num_patches=4):
 
     return res_Image, res_points
 
-def loading_data():
+def loading_data(train="shanghai_tech_part_a_train.list", test="shanghai_tech_part_a_test.list"):
     # the pre-proccssing transform
     transform = standard_transforms.Compose([
         standard_transforms.ToTensor(),
@@ -118,8 +118,8 @@ def loading_data():
                                     std=[0.229, 0.224, 0.225]),
     ])
     # create the training dataset
-    train_set = CustomDataset("shanghai_tech_part_a_train.list", train=True)
+    train_set = CustomDataset(train, train=True)
     # create the validation dataset
-    val_set = CustomDataset("shanghai_tech_part_a_test.list", train=False)
+    val_set = CustomDataset(test, train=False)
 
     return train_set, val_set

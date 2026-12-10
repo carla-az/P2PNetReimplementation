@@ -20,15 +20,15 @@ GAMMA=0.9
 
 BATCH_SIZE=8
 
-ROW=2
+ROW=4
 LINE=2
 POINT_LOSS=0.0002
-LOSS_CE=0.5
+LOSS_CE=1
 SET_COST_CLASS=1
 SET_COST_POINT=0.05
-POS_WEIGHT=1.2
-FL_GAMMA=2
-WEIGHT_REGRESSION=100
+POS_WEIGHT=0.72
+FL_GAMMA=1.5
+WEIGHT_REGRESSION=8
 
 EPOCHS=2500
 EVAL_FREQ=5
@@ -44,9 +44,9 @@ if not Path("./log.txt"):
 
 RUN_ID=(sorted([int(dir) for dir in os.listdir("./runs")])[-1] if os.listdir("./runs") else 0)+1
 
-Path(os.path.join("./ckpt", RUN_ID)).mkdir(parents=True, exist_ok=True)
-CKPT_LATEST_PATH=os.path.join("./ckpt", RUN_ID, "latest.pth")
-CKPT_BEST_PATH=os.path.join("./ckpt", RUN_ID, "best.pth")
+Path("./ckpt/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
+CKPT_LATEST_PATH=os.path.join("./ckpt", str(RUN_ID), "latest.pth")
+CKPT_BEST_PATH=os.path.join("./ckpt", str(RUN_ID), "best.pth")
 Path("./runs/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 Path("./img/{}".format(RUN_ID)).mkdir(parents=True, exist_ok=True)
 
@@ -82,7 +82,8 @@ seperateLearingRates=[{"params": [param for name,param in model.named_parameters
 optm=torch.optim.Adam(seperateLearingRates, lr=LR)
 lr_scheduler=torch.optim.lr_scheduler.StepLR(optm, LR_DROP, gamma=GAMMA)
 
-train, val=loading_data()
+train, val=loading_data("data_train.list", "data_test.list")
+#train, val=loading_data()
 
 sampler_train=torch.utils.data.RandomSampler(train)
 sampler_val=torch.utils.data.SequentialSampler(val)
@@ -93,7 +94,7 @@ data_loader_train=DataLoader(train, batch_sampler=batch_sampler, collate_fn=coll
 
 data_loader_val = DataLoader(val,sampler=sampler_val, collate_fn=collate_fn)
 
-vis_gt(data_loader_val, "img/gt") #visualize the ground truth points for the validation set
+#vis_gt(data_loader_val, "img/gt") #visualize the ground truth points for the validation set
 
 bestMAE=float('inf')
 bestMSE=float('inf')
@@ -125,7 +126,7 @@ for epoch in range(1, EPOCHS+1):
     if epoch % EVAL_FREQ == 0:
         num_eval=epoch//EVAL_FREQ
         t1=time.time()
-        result=inference(model, data_loader_val, device, os.path.join("img", str(RUN_ID)), num_eval)
+        result=inference(model, data_loader_val, device)
         t2=time.time()
         tensorboardWriter.add_scalar("mae", result[0], num_eval)
         tensorboardWriter.add_scalar("mse", result[1], num_eval)

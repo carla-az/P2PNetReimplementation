@@ -6,6 +6,7 @@ import numpy as np
 import torch.nn.functional as F
 from scipy.optimize import linear_sum_assignment
 
+
 class backbone(nn.Module):
   def __init__(self):
     super().__init__()
@@ -241,7 +242,7 @@ class SetCriterion_Crowd(nn.Module):
                                     dtype=torch.int64, device=generated_logits.device)
         target_classes[idx] = 1 #points selected by the matching are of class 1
 
-        return torchvision.ops.sigmoid_focal_loss(generated_logits, target_classes.float(), alpha=self.pos_weight, gamma=self.gamma)
+        return torchvision.ops.sigmoid_focal_loss(generated_logits, target_classes.float(), alpha=self.pos_weight, gamma=self.gamma, reduction="mean")
 
         return criterion(generated_logits, target_classes.float())
 
